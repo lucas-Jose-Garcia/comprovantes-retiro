@@ -17,10 +17,23 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
 // ---------- configuração ----------
 // Link de configuração: ...#url=<endereço>&chave=<chave>
+// Aceita o link de configuração inteiro (ou só a parte depois do #).
+function extrairConfig(texto) {
+  const t = String(texto || '').trim();
+  const i = t.indexOf('url=');
+  if (i < 0) return null;
+  let resto = t.slice(i);
+  if (/%26chave%3D|%3Fchave/i.test(resto) && !/[&?]chave=/.test(resto)) resto = decodeURIComponent(resto);
+  const url = (/url=([^&#\s]+)/.exec(resto) || [])[1];
+  const chave = (/chave=([^&#\s]+)/.exec(resto) || [])[1];
+  if (!url || !chave) return null;
+  return { url: decodeURIComponent(url), chave: decodeURIComponent(chave) };
+}
+
 (function lerHash() {
-  if (!location.hash.includes('url=')) return;
-  const p = new URLSearchParams(location.hash.slice(1));
-  if (p.get('url') && p.get('chave')) cfg.salvar(p.get('url'), p.get('chave'));
+  const c = extrairConfig(location.hash);
+  if (!c) return;
+  cfg.salvar(c.url, c.chave);
   history.replaceState(null, '', location.pathname + location.search);
 })();
 
@@ -33,7 +46,9 @@ function mostrarConfig(mostrar) {
 $('#btnConfig').onclick = () => mostrarConfig($('#config').hidden);
 $('#cfgCancelar').onclick = () => mostrarConfig(false);
 $('#cfgSalvar').onclick = () => {
-  const url = $('#cfgUrl').value.trim(), chave = $('#cfgChave').value.trim();
+  let url = $('#cfgUrl').value.trim(), chave = $('#cfgChave').value.trim();
+  const colado = extrairConfig(url) || extrairConfig(chave);
+  if (colado) ({ url, chave } = colado);
   if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return aviso('Endereço inválido: precisa ser o link /exec do Apps Script.', true);
   if (!chave) return aviso('Informe a chave.', true);
   cfg.salvar(url, chave);
