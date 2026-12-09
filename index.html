@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2D5FE6">
+<title>Comprovantes · Retiro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Comprovantes</h1>
+  <span class="sub">3º Retiro · o Amor não tira férias</span>
+  <button id="btnConfig" class="icone" aria-label="Configurações">⚙</button>
+</header>
+
+<main>
+  <!-- Configuração (aparece na primeira vez) -->
+  <section id="config" hidden>
+    <h2>Configurar</h2>
+    <p class="dica">Cole o endereço da API (Apps Script) e a chave. Fica salvo só neste aparelho.</p>
+    <label>Endereço da API<input id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label>
+    <label>Chave<input id="cfgChave" type="text" autocomplete="off" spellcheck="false"></label>
+    <div class="linha">
+      <button id="cfgSalvar" class="primario">Salvar</button>
+      <button id="cfgCancelar">Cancelar</button>
+    </div>
+  </section>
+
+  <!-- Imagem -->
+  <section id="secImagem">
+    <h2>1. Comprovante</h2>
+    <div id="semImagem">
+      <label class="botao primario arquivo">Escolher imagem
+        <input id="inpArquivo" type="file" accept="image/*,application/pdf">
+      </label>
+      <p class="dica">Ou, no WhatsApp, abra a imagem → Compartilhar → <b>Comprovantes</b>.</p>
+    </div>
+    <div id="comImagem" hidden>
+      <div id="preview"></div>
+      <div class="linha">
+        <span id="nomeArquivo" class="dica"></span>
+        <button id="btnTrocar">Trocar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Inscrição -->
+  <section id="secInscricao">
+    <h2>2. De quem é? <button id="btnAtualizar" class="icone pequeno" aria-label="Atualizar lista">↻</button></h2>
+    <input id="busca" type="search" placeholder="Buscar por nome, telefone ou cidade" autocomplete="off">
+    <label class="check"><input id="chkTodas" type="checkbox"> Mostrar também quem já tem comprovante</label>
+    <p id="status" class="dica">Carregando…</p>
+    <ul id="lista"></ul>
+  </section>
+</main>
+
+<footer>
+  <button id="btnEnviar" class="primario grande" disabled>Escolha a imagem e a inscrição</button>
+</footer>
+
+<div id="aviso" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
