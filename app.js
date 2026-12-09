@@ -19,7 +19,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 // Link de configuração: ...#url=<endereço>&chave=<chave>
 // Aceita o link de configuração inteiro (ou só a parte depois do #).
 function extrairConfig(texto) {
-  const t = String(texto || '').trim();
+  let t = String(texto || '').trim();
+  if (!t.includes('url=') && /url%3D/i.test(t)) { try { t = decodeURIComponent(t); } catch (_) {} }
   const i = t.indexOf('url=');
   if (i < 0) return null;
   let resto = t.slice(i);
