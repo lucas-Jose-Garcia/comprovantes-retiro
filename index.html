@@ -15,9 +15,13 @@
   <h1>Comprovantes</h1>
   <span class="sub">3º Retiro · o Amor não tira férias</span>
   <button id="btnConfig" class="icone" aria-label="Configurações">⚙</button>
+  <nav id="abas">
+  <button data-aba="comprovantes" class="ativa">Comprovantes</button>
+  <button data-aba="duplicados">Revisão de duplicidade <span id="qtdDup" class="bolha" hidden></span></button>
+</nav>
 </header>
 
-<main>
+<main id="abaComprovantes">
   <!-- Configuração (aparece na primeira vez) -->
   <section id="config" hidden>
     <h2>Configurar</h2>
@@ -55,6 +59,16 @@
     <label class="check"><input id="chkTodas" type="checkbox"> Mostrar também quem já tem comprovante</label>
     <p id="status" class="dica">Carregando…</p>
     <ul id="lista"></ul>
+  </section>
+</main>
+
+<main id="abaDuplicados" hidden>
+  <section>
+    <h2>Possíveis duplicados <button id="btnAtualizarDup" class="icone pequeno" aria-label="Atualizar">↻</button></h2>
+    <p class="dica">Inscrições com o mesmo nome, nome parecido ou mesmo telefone + primeiro nome. Marque <b>Remover</b> nas que sobram; a linha fica vermelha na planilha e sai da lista de comprovantes.</p>
+    <label class="check"><input id="chkIgnorados" type="checkbox"> Mostrar grupos marcados como “não é duplicado”</label>
+    <p id="statusDup" class="dica">Carregando…</p>
+    <div id="grupos"></div>
   </section>
 </main>
 
