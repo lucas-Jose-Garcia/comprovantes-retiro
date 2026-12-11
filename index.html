@@ -8,22 +8,52 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <header>
-  <h1>Comprovantes</h1>
-  <span class="sub">3º Retiro · o Amor não tira férias</span>
-  <button id="btnConfig" class="icone" aria-label="Configurações">⚙</button>
-  <nav id="abas">
-  <button data-aba="comprovantes" class="ativa">Comprovantes</button>
-  <button data-aba="duplicados">Revisão de duplicidade <span id="qtdDup" class="bolha" hidden></span></button>
-</nav>
+  <button id="btnMenu" class="icone" aria-label="Abrir menu">☰</button>
+  <div class="titulos">
+    <h1 id="titulo">Início</h1>
+    <span class="sub">3º Retiro · o Amor não tira férias</span>
+  </div>
 </header>
 
-<main id="abaComprovantes">
+<div id="fundoMenu" hidden></div>
+<aside id="menu" aria-label="Menu">
+  <div class="marca">
+    <div class="logo">♥</div>
+    <div><b>3º Retiro Jovem</b><span>o Amor não tira férias · 24/01</span></div>
+  </div>
+  <nav id="abas">
+    <button data-aba="home"><span class="ic">⌂</span>Início</button>
+    <button data-aba="comprovantes"><span class="ic">🧾</span>Comprovantes</button>
+    <button data-aba="duplicados"><span class="ic">⧉</span>Duplicidade <span id="qtdDup" class="bolha" hidden></span></button>
+    <button data-aba="config"><span class="ic">⚙</span>Configurações</button>
+  </nav>
+</aside>
+
+<main id="abaHome">
+  <p id="statusHome" class="dica">Carregando…</p>
+  <div class="cards">
+    <button class="card destaque" data-ir="todas">
+      <span class="rotulo">Inscrições</span><span class="num" id="nTotal">–</span>
+      <span class="det" id="dTotal"></span>
+      <span class="barra"><i id="bMeta"></i></span>
+    </button>
+    <button class="card verde" data-ir="todas"><span class="rotulo">Com comprovante</span><span class="num" id="nCom">–</span><span class="det" id="dCom"></span></button>
+    <button class="card coral" data-ir="pendentes"><span class="rotulo">Sem comprovante</span><span class="num" id="nSem">–</span><span class="det" id="dSem"></span></button>
+    <button class="card amarelo" data-ir="todas"><span class="rotulo">Dinheiro</span><span class="num" id="nDin">–</span><span class="det" id="dDin"></span></button>
+    <button class="card largo" data-ir="duplicados"><span class="rotulo">Possíveis duplicados</span><span class="num" id="nDup">–</span><span class="det" id="dDup"></span><span class="seta">›</span></button>
+  </div>
+  <section><h2>Por cidade</h2><div id="porCidade" class="barras"></div></section>
+  <section><h2>Por bairro / comunidade</h2><div id="porBairro" class="barras"></div></section>
+</main>
+
+
+<main id="abaConfig" hidden>
   <!-- Configuração (aparece na primeira vez) -->
-  <section id="config" hidden>
+  <section id="config">
     <h2>Configurar</h2>
     <p class="dica">Cole o <b>link de configuração</b> no primeiro campo (ou o endereço da API e a chave separados) e toque em Salvar. Fica salvo só neste aparelho.</p>
     <label>Endereço da API<input id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label>
@@ -33,6 +63,10 @@
       <button id="cfgCancelar">Cancelar</button>
     </div>
   </section>
+</main>
+
+<main id="abaComprovantes" hidden>
+
 
   <!-- Imagem -->
   <section id="secImagem">
@@ -78,6 +112,6 @@
 
 <div id="aviso" hidden></div>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

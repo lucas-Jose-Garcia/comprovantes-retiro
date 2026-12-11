@@ -39,13 +39,12 @@ function extrairConfig(texto) {
 })();
 
 function mostrarConfig(mostrar) {
-  $('#config').hidden = !mostrar;
   $('#cfgUrl').value = cfg.url;
   $('#cfgChave').value = cfg.chave;
   $('#cfgCancelar').hidden = !cfg.url;
+  if (mostrar) abrirAba('config');
 }
-$('#btnConfig').onclick = () => mostrarConfig($('#config').hidden);
-$('#cfgCancelar').onclick = () => mostrarConfig(false);
+$('#cfgCancelar').onclick = () => abrirAba('home');
 $('#cfgSalvar').onclick = () => {
   let url = $('#cfgUrl').value.trim(), chave = $('#cfgChave').value.trim();
   const colado = extrairConfig(url) || extrairConfig(chave);
@@ -53,7 +52,7 @@ $('#cfgSalvar').onclick = () => {
   if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return aviso('Endereço inválido: precisa ser o link /exec do Apps Script.', true);
   if (!chave) return aviso('Informe a chave.', true);
   cfg.salvar(url, chave);
-  mostrarConfig(false);
+  abrirAba('home');
   carregar(); carregarDup();
 };
 
@@ -100,7 +99,7 @@ async function pegarCompartilhado() {
 
 // ---------- lista ----------
 $('#busca').oninput = desenharLista;
-$('#chkTodas').onchange = carregar;
+$('#chkTodas').onchange = () => carregar();
 $('#btnAtualizar').onclick = () => girar($('#btnAtualizar'), carregar);
 
 async function carregar() {
@@ -220,16 +219,77 @@ async function post(corpo) {
 }
 
 // ---------- abas ----------
+const TITULOS = { home: 'Início', comprovantes: 'Comprovantes', duplicados: 'Duplicidade', config: 'Configurações' };
 function abrirAba(nome) {
   document.querySelectorAll('#abas button').forEach(x => x.classList.toggle('ativa', x.dataset.aba === nome));
-  const dup = nome === 'duplicados';
-  $('#abaComprovantes').hidden = dup; $('#abaDuplicados').hidden = !dup; $('footer').hidden = dup;
-  localStorage.setItem('ultimaAba', nome);
+  for (const [id, aba] of [['#abaHome', 'home'], ['#abaComprovantes', 'comprovantes'], ['#abaDuplicados', 'duplicados'], ['#abaConfig', 'config']]) $(id).hidden = nome !== aba;
+  $('footer').hidden = nome !== 'comprovantes';
+  $('#titulo').textContent = TITULOS[nome];
+  if (nome === 'config') mostrarConfig(false);
+  menu(false);
   scrollTo(0, 0);
 }
+function menu(abrir) { document.body.classList.toggle('menu-aberto', abrir); $('#fundoMenu').hidden = !abrir; }
+$('#btnMenu').onclick = () => { navigator.vibrate?.(6); menu(!document.body.classList.contains('menu-aberto')); };
+$('#fundoMenu').onclick = () => menu(false);
 document.querySelectorAll('#abas button').forEach(b => b.onclick = () => { navigator.vibrate?.(6); abrirAba(b.dataset.aba); });
-// Veio do "Compartilhar" → sempre Comprovantes; aberto normalmente → última aba usada.
-abrirAba(location.search.includes('compartilhado') ? 'comprovantes' : (localStorage.getItem('ultimaAba') || 'comprovantes'));
+document.querySelectorAll('.card[data-ir]').forEach(c => c.onclick = () => {
+  navigator.vibrate?.(8);
+  const ir = c.dataset.ir;
+  if (ir === 'duplicados') return abrirAba('duplicados');
+  const todas = ir === 'todas';
+  if ($('#chkTodas').checked !== todas) { $('#chkTodas').checked = todas; carregar(); }
+  abrirAba('comprovantes');
+});
+// Veio do "Compartilhar" → Comprovantes; aberto pelo ícone → Início.
+abrirAba(location.search.includes('compartilhado') ? 'comprovantes' : 'home');
+
+// ---------- início (números) ----------
+const META = 200;
+function desenharHome(qtdGrupos) {
+  const ativas = todas.filter(i => !i.remover);
+  const din = ativas.filter(i => i.dinheiro).length;
+  const com = ativas.filter(i => i.temComprovante && !i.dinheiro).length;
+  const sem = ativas.length - com - din;
+  const pct = n => ativas.length ? Math.round(n * 100 / ativas.length) + '%' : '';
+  const rem = todas.length - ativas.length;
+  $('#nTotal').textContent = ativas.length;
+  $('#dTotal').textContent = `${Math.round(ativas.length * 100 / META)}% da meta de ${META}` + (rem ? ` · ${rem} p/ remover` : '');
+  $('#bMeta').style.width = Math.min(100, ativas.length * 100 / META) + '%';
+  $('#nCom').textContent = com; $('#dCom').textContent = pct(com);
+  $('#nSem').textContent = sem; $('#dSem').textContent = pct(sem);
+  $('#nDin').textContent = din; $('#dDin').textContent = pct(din);
+  $('#nDup').textContent = qtdGrupos;
+  $('#dDup').textContent = qtdGrupos ? 'grupo(s) para revisar' : 'nada para revisar';
+  $('#statusHome').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · inscrições marcadas para remover não entram nos números';
+  barras('#porCidade', ativas, 'cidade');
+  barras('#porBairro', ativas, 'comunidade');
+}
+function barras(sel, lista, campo) {
+  const grupos = {};
+  for (const i of lista) {
+    const v = String(i[campo] || '').trim() || 'Não informado';
+    const k = normalizar(v).replace(/\s+/g, ' ');
+    (grupos[k] = grupos[k] || { n: 0, nomes: {} }).n++;
+    grupos[k].nomes[v] = (grupos[k].nomes[v] || 0) + 1;
+  }
+  const linhas = Object.values(grupos).map(g => ({ n: g.n, nome: Object.entries(g.nomes).sort((a, b) => b[1] - a[1])[0][0] })).sort((a, b) => b.n - a.n);
+  const max = linhas[0]?.n || 1;
+  const box = $(sel); box.innerHTML = '';
+  const desenhar = todosItens => {
+    box.innerHTML = '';
+    for (const l of (todosItens ? linhas : linhas.slice(0, 8))) {
+      const d = document.createElement('div'); d.className = 'barra-linha';
+      d.innerHTML = '<span class="nome"></span><span class="trilho"><i></i></span><b></b>';
+      d.querySelector('.nome').textContent = l.nome;
+      d.querySelector('i').style.width = (l.n * 100 / max) + '%';
+      d.querySelector('b').textContent = l.n;
+      box.appendChild(d);
+    }
+    if (linhas.length > 8) box.appendChild(botao(todosItens ? 'Mostrar menos' : `Ver todos (${linhas.length})`, 'mini fantasma', () => desenhar(!todosItens)));
+  };
+  desenhar(false);
+}
 
 // ---------- duplicados ----------
 let todas = [];
@@ -340,6 +400,7 @@ function desenharDup() {
   const pendentes = todos.filter(g => !ign.includes(g.chave) && g.itens.filter(x => !x.remover).length > 1);
   const mostrar = $('#chkIgnorados').checked ? todos : pendentes;
   $('#qtdDup').hidden = !pendentes.length; $('#qtdDup').textContent = pendentes.length;
+  desenharHome(pendentes.length);
   $('#statusDup').textContent = todos.length
     ? `${pendentes.length} grupo(s) para revisar · ${todos.length - pendentes.length} resolvido(s)/ignorado(s)`
     : 'Nenhum possível duplicado encontrado. 🎉';
