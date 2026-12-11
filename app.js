@@ -101,7 +101,7 @@ async function pegarCompartilhado() {
 // ---------- lista ----------
 $('#busca').oninput = desenharLista;
 $('#chkTodas').onchange = carregar;
-$('#btnAtualizar').onclick = carregar;
+$('#btnAtualizar').onclick = () => girar($('#btnAtualizar'), carregar);
 
 async function carregar() {
   if (!cfg.url) { mostrarConfig(true); $('#status').textContent = 'Configure a API para carregar as inscrições.'; return; }
@@ -140,7 +140,7 @@ function desenharLista() {
     nome.append(...tags(i));
     li.append(nome, infoDe(i));
     if (i.id === selecionada) li.appendChild(acoesDe(i));
-    li.onclick = e => { if (e.target.closest('.acoes')) return; selecionada = selecionada === i.id ? null : i.id; desenharLista(); atualizarBotao(); };
+    li.onclick = e => { if (e.target.closest('.acoes') || ocupado) return; navigator.vibrate?.(6); selecionada = selecionada === i.id ? null : i.id; desenharLista(); atualizarBotao(); };
     ul.appendChild(li);
   }
   const total = inscricoes.length;
@@ -163,7 +163,23 @@ function infoDe(i) {
   d.textContent = [i.idade && i.idade + ' anos', i.cidade, i.comunidade, formatarTel(i.telefone), formatarData(i.data)].filter(Boolean).join(' · ');
   return d;
 }
-function botao(txt, cls, fn) { const b = document.createElement('button'); b.textContent = txt; b.className = cls; b.onclick = fn; return b; }
+// Botão com feedback: vibra, trava enquanto a operação roda e mostra carregando.
+let ocupado = false;
+function botao(txt, cls, fn) {
+  const b = document.createElement('button'); b.textContent = txt; b.className = cls;
+  b.onclick = e => rodar(b, () => fn(e));
+  return b;
+}
+async function rodar(b, fn) {
+  if (ocupado || b.disabled) return;
+  navigator.vibrate?.(12);
+  ocupado = true; document.body.classList.add('ocupado');
+  b.disabled = true; b.classList.add('carregando');
+  try { await fn(); } finally {
+    ocupado = false; document.body.classList.remove('ocupado');
+    b.disabled = false; b.classList.remove('carregando');
+  }
+}
 
 function acoesDe(i) {
   const d = document.createElement('div');
@@ -171,7 +187,7 @@ function acoesDe(i) {
   if (i.dinheiro) d.appendChild(botao('Desfazer dinheiro', 'mini', () => acao(i, { acao: 'dinheiro', desfazer: true }, 'Dinheiro desmarcado')));
   else d.appendChild(botao('💵 Vai pagar em dinheiro', 'mini verde', () => {
     if (i.temComprovante && !confirm(`${i.nome} já tem comprovante. Trocar por DINHEIRO?`)) return;
-    acao(i, { acao: 'dinheiro', substituir: i.temComprovante }, 'Marcado como DINHEIRO');
+    return acao(i, { acao: 'dinheiro', substituir: i.temComprovante }, 'Marcado como DINHEIRO');
   }));
   d.appendChild(botaoRemover(i));
   return d;
@@ -180,7 +196,7 @@ function botaoRemover(i) {
   return i.remover
     ? botao('Desfazer remover', 'mini', () => acao(i, { acao: 'remover', valor: false }, 'Remoção desmarcada'))
     : botao('🗑 Marcar para remover', 'mini vermelha', () => {
-        if (confirm(`Marcar ${i.nome} para remover? (só marca na planilha, não apaga)`)) acao(i, { acao: 'remover', valor: true }, 'Marcado para remover');
+        if (confirm(`Marcar ${i.nome} para remover? (só marca na planilha, não apaga)`)) return acao(i, { acao: 'remover', valor: true }, 'Marcado para remover');
       });
 }
 
@@ -213,7 +229,12 @@ document.querySelectorAll('#abas button').forEach(b => b.onclick = () => {
 // ---------- duplicados ----------
 let todas = [];
 const ignorados = () => JSON.parse(localStorage.getItem('dupIgnorados') || '[]');
-$('#btnAtualizarDup').onclick = carregarDup;
+$('#btnAtualizarDup').onclick = () => girar($('#btnAtualizarDup'), carregarDup);
+async function girar(b, fn) {
+  if (b.classList.contains('girando')) return;
+  navigator.vibrate?.(8); b.classList.add('girando');
+  try { await fn(); } finally { b.classList.remove('girando'); }
+}
 $('#chkIgnorados').onchange = desenharDup;
 
 async function carregarDup() {
@@ -359,6 +380,7 @@ function atualizarBotao() {
   const b = $('#btnEnviar');
   const insc = inscricoes.find(i => i.id === selecionada);
   b.disabled = enviando || !arquivo || !insc;
+  b.classList.toggle('carregando', enviando);
   b.textContent = enviando ? 'Enviando…'
     : !arquivo && !insc ? 'Escolha a imagem e a inscrição'
     : !arquivo ? 'Escolha a imagem'
@@ -375,7 +397,8 @@ $('#btnEnviar').onclick = async () => {
     if (!confirm(`${insc.nome} já tem comprovante. Substituir pelo novo?`)) return;
     substituir = true;
   }
-  enviando = true; atualizarBotao();
+  navigator.vibrate?.(12);
+  enviando = true; ocupado = true; document.body.classList.add('ocupado'); atualizarBotao();
   try {
     const base64 = await paraBase64(arquivo);
     const d = await post({ id: insc.id, nomeArquivo: arquivo.name, tipo: arquivo.type, base64, substituir });
@@ -386,7 +409,7 @@ $('#btnEnviar').onclick = async () => {
   } catch (e) {
     aviso('Não deu certo: ' + e.message, true);
   } finally {
-    enviando = false; atualizarBotao();
+    enviando = false; ocupado = false; document.body.classList.remove('ocupado'); atualizarBotao();
   }
 };
 
