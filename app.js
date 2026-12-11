@@ -328,7 +328,7 @@ function desenharDup() {
       const letra = document.createElement('span'); letra.className = 'letra'; letra.textContent = LETRAS[g.itens.indexOf(i)];
       nome.append(letra, i.nome || '(sem nome)', ...tags(i));
       if (!i.temComprovante) { const t = document.createElement('span'); t.className = 'tag cinza'; t.textContent = 'sem comprovante'; nome.appendChild(t); }
-      const inf = infoDe(i); inf.textContent += ` · ${String(i.data).replace(/^(\d{4})-(\d{2})-(\d{2})[ T]?(\d{2}:\d{2})?.*/, '$3/$2 $4')}`;
+      const inf = infoDe(i); const hora = (/(\d{2}:\d{2})/.exec(i.data) || [])[1]; if (hora) inf.textContent += ' ' + hora;
       const ac = document.createElement('div'); ac.className = 'acoes'; ac.appendChild(botaoRemover(i));
       linha.append(nome, inf, ac);
       div.appendChild(linha);
