@@ -220,11 +220,16 @@ async function post(corpo) {
 }
 
 // ---------- abas ----------
-document.querySelectorAll('#abas button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('#abas button').forEach(x => x.classList.toggle('ativa', x === b));
-  const dup = b.dataset.aba === 'duplicados';
+function abrirAba(nome) {
+  document.querySelectorAll('#abas button').forEach(x => x.classList.toggle('ativa', x.dataset.aba === nome));
+  const dup = nome === 'duplicados';
   $('#abaComprovantes').hidden = dup; $('#abaDuplicados').hidden = !dup; $('footer').hidden = dup;
-});
+  localStorage.setItem('ultimaAba', nome);
+  scrollTo(0, 0);
+}
+document.querySelectorAll('#abas button').forEach(b => b.onclick = () => { navigator.vibrate?.(6); abrirAba(b.dataset.aba); });
+// Veio do "Compartilhar" → sempre Comprovantes; aberto normalmente → última aba usada.
+abrirAba(location.search.includes('compartilhado') ? 'comprovantes' : (localStorage.getItem('ultimaAba') || 'comprovantes'));
 
 // ---------- duplicados ----------
 let todas = [];
