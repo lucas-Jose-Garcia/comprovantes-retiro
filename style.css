@@ -99,3 +99,15 @@ footer .primario:not(:disabled) { background: var(--coral); border-color: var(--
 .grupo .item.removido .nome { text-decoration: line-through; }
 .grupo .nome { font-weight: 600; }
 .grupo .info { font-size: 13px; color: var(--cinza); margin-top: 2px; }
+
+.letra { display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background: var(--azul); color: #fff; font-size: 12px; margin-right: 6px; }
+.comparacao { background: #fff; border-radius: 8px; padding: 10px; margin-bottom: 6px; font-size: 13px; }
+.comparacao .subtitulo { font-weight: 700; color: var(--coral); margin-bottom: 6px; }
+.comparacao .rolar { overflow-x: auto; }
+.comparacao table { border-collapse: collapse; width: 100%; }
+.comparacao th { background: var(--azul); color: #fff; padding: 3px 6px; font-size: 12px; }
+.comparacao th:first-child { background: transparent; }
+.comparacao td { border-top: 1px solid #f1e4d8; padding: 5px 6px; vertical-align: top; background: #fff1eb; }
+.comparacao td.campo { background: transparent; color: var(--cinza); font-size: 12px; max-width: 110px; }
+.comparacao td.vazio { color: #9ca3af; background: #f9fafb; }
+.comparacao .iguais { margin-top: 8px; color: #166534; background: #f0fdf4; border-radius: 6px; padding: 6px 8px; }

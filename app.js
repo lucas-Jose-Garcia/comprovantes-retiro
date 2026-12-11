@@ -264,6 +264,50 @@ function grupos() {
     .map(g => ({ chave: g.map(x => x.id).sort().join('|'), itens: g.sort((a, b) => String(a.data).localeCompare(String(b.data))) }));
 }
 
+const LETRAS = 'ABCDEFGHIJ';
+const iguala = (campo, v) => /telefone|whats|celular/i.test(campo) ? String(v).replace(/\D/g, '').slice(-8) : normalizar(v).replace(/\s+/g, ' ').trim();
+
+/** Tabela com o que muda entre as inscrições do grupo + resumo do que é igual. */
+function comparacao(itens) {
+  const box = document.createElement('div'); box.className = 'comparacao';
+  const campos = (itens[0].campos || []).map(c => c[0]);
+  const valor = (i, c) => ((i.campos || []).find(x => x[0] === c) || [])[1] || '';
+  const iguais = [], difs = [];
+  for (const c of campos) {
+    const vs = itens.map(i => valor(i, c));
+    if (vs.every(v => !v)) continue;
+    (new Set(vs.map(v => iguala(c, v))).size === 1 ? iguais : difs).push([c, vs]);
+  }
+  if (!campos.length) { box.textContent = 'Atualize a API para ver a comparação.'; return box; }
+  const t = document.createElement('table');
+  const th = document.createElement('tr');
+  th.innerHTML = '<th></th>' + itens.map((_, k) => `<th>${LETRAS[k]}</th>`).join('');
+  t.appendChild(th);
+  for (const [c, vs] of difs) {
+    const tr = document.createElement('tr');
+    const td0 = document.createElement('td'); td0.className = 'campo'; td0.textContent = c; tr.appendChild(td0);
+    vs.forEach(v => {
+      const td = document.createElement('td');
+      if (/^https?:\/\//.test(v)) { const a = document.createElement('a'); a.href = v; a.target = '_blank'; a.textContent = 'ver imagem'; td.appendChild(a); }
+      else td.textContent = v || '—';
+      if (!v) td.className = 'vazio';
+      tr.appendChild(td);
+    });
+    t.appendChild(tr);
+  }
+  const titulo = document.createElement('div'); titulo.className = 'subtitulo';
+  titulo.textContent = difs.length ? `≠ Diferente em ${difs.length} campo(s)` : '≠ Nenhuma diferença — parece envio repetido';
+  box.appendChild(titulo);
+  if (difs.length) { const sc = document.createElement('div'); sc.className = 'rolar'; sc.appendChild(t); box.appendChild(sc); }
+  if (iguais.length) {
+    const p = document.createElement('div'); p.className = 'iguais';
+    p.innerHTML = '<b>= Igual em:</b> ';
+    p.append(iguais.map(([c]) => c.replace(/:$/, '')).join(' · '));
+    box.appendChild(p);
+  }
+  return box;
+}
+
 function desenharDup() {
   const ign = ignorados();
   const todos = grupos();
@@ -280,13 +324,16 @@ function desenharDup() {
     for (const i of g.itens) {
       const linha = document.createElement('div');
       linha.className = 'item' + (i.remover ? ' removido' : '');
-      const nome = document.createElement('div'); nome.className = 'nome'; nome.textContent = i.nome || '(sem nome)'; nome.append(...tags(i));
+      const nome = document.createElement('div'); nome.className = 'nome';
+      const letra = document.createElement('span'); letra.className = 'letra'; letra.textContent = LETRAS[g.itens.indexOf(i)];
+      nome.append(letra, i.nome || '(sem nome)', ...tags(i));
       if (!i.temComprovante) { const t = document.createElement('span'); t.className = 'tag cinza'; t.textContent = 'sem comprovante'; nome.appendChild(t); }
       const inf = infoDe(i); inf.textContent += ` · ${String(i.data).replace(/^(\d{4})-(\d{2})-(\d{2})[ T]?(\d{2}:\d{2})?.*/, '$3/$2 $4')}`;
       const ac = document.createElement('div'); ac.className = 'acoes'; ac.appendChild(botaoRemover(i));
       linha.append(nome, inf, ac);
       div.appendChild(linha);
     }
+    div.appendChild(comparacao(g.itens));
     const ehIgn = ign.includes(g.chave);
     div.appendChild(botao(ehIgn ? 'Voltar a revisar' : 'Não é duplicado', 'mini fantasma', () => {
       localStorage.setItem('dupIgnorados', JSON.stringify(ehIgn ? ign.filter(k => k !== g.chave) : [...ign, g.chave]));
