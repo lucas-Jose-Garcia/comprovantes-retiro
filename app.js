@@ -241,7 +241,7 @@ async function removerNoTally(i) {
       aviso(`✔ ${primeiroNome(i.nome)} apagada no Tally e na planilha.`);
     } else {
       i.remover = true;
-      aviso(`Não apagou no Tally (${d.motivo}). Ficou marcada como REMOVER.`, true);
+      aviso(`Não apagou no Tally (${d.motivo || 'a API ainda não tem a remoção pelo Tally ativada'}). Ficou marcada como REMOVER.`, true);
     }
     salvarCache(); redesenhar();
   } catch (e) { aviso('Não deu certo: ' + e.message, true); }
