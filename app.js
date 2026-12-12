@@ -157,7 +157,8 @@ function desenharLista() {
     nome.textContent = i.nome || '(sem nome)';
     nome.append(...tags(i));
     const cp = document.createElement('button');
-    cp.className = 'copiar'; cp.textContent = '⧉'; cp.title = 'Copiar nome'; cp.setAttribute('aria-label', 'Copiar nome');
+    cp.className = 'copiar';
+    cp.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg><span>Copiar</span>'; cp.title = 'Copiar nome'; cp.setAttribute('aria-label', 'Copiar nome');
     cp.onclick = async e => {
       e.stopPropagation(); navigator.vibrate?.(8);
       try { await navigator.clipboard.writeText(i.nome || ''); aviso('Nome copiado: ' + i.nome); }
