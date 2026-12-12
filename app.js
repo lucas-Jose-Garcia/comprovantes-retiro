@@ -8,7 +8,10 @@ const cfg = {
 };
 
 let arquivo = null;      // File/Blob escolhido ou compartilhado
-let inscricoes = [];     // lista vinda da API
+let inscricoes = [];     // lista mostrada em Comprovantes (derivada de todas)
+const cache = JSON.parse(localStorage.getItem('cacheInscricoes') || 'null');
+let todas = cache?.lista || []; // todas as inscrições (vem da API, guardada no aparelho)
+let pendentesRede = 0;           // chamadas em andamento (mostra o indicador no topo)
 let selecionada = null;  // id da inscrição escolhida
 let enviando = false;
 
@@ -53,7 +56,7 @@ $('#cfgSalvar').onclick = () => {
   if (!chave) return aviso('Informe a chave.', true);
   cfg.salvar(url, chave);
   abrirAba('home');
-  carregar(); carregarDup();
+  carregar();
 };
 
 // ---------- imagem ----------
@@ -99,23 +102,39 @@ async function pegarCompartilhado() {
 
 // ---------- lista ----------
 $('#busca').oninput = desenharLista;
-$('#chkTodas').onchange = () => carregar();
+$('#chkTodas').onchange = () => redesenhar();
 $('#btnAtualizar').onclick = () => girar($('#btnAtualizar'), carregar);
 
+// Uma chamada só traz todas as inscrições; pendentes, duplicados e números saem dela.
+let acoesEmAndamento = 0;
 async function carregar() {
   if (!cfg.url) { mostrarConfig(true); $('#status').textContent = 'Configure a API para carregar as inscrições.'; return; }
-  $('#status').textContent = 'Carregando…';
+  if (!todas.length) $('#status').textContent = 'Carregando…';
+  rede(+1);
   try {
-    const acao = $('#chkTodas').checked ? 'todas' : 'pendentes';
-    const r = await fetch(`${cfg.url}?acao=${acao}&chave=${encodeURIComponent(cfg.chave)}`);
+    const r = await fetch(`${cfg.url}?acao=todas&chave=${encodeURIComponent(cfg.chave)}`);
     const d = await r.json();
     if (!d.ok) throw new Error(d.erro);
-    inscricoes = d.inscricoes;
-    if (selecionada && !inscricoes.some(i => i.id === selecionada)) selecionada = null;
-    desenharLista();
+    if (acoesEmAndamento) return setTimeout(carregar, 1500); // não sobrescreve o que acabou de ser marcado
+    todas = d.inscricoes;
+    salvarCache();
+    redesenhar();
   } catch (e) {
-    $('#status').textContent = 'Erro ao carregar: ' + e.message;
-  }
+    if (todas.length) aviso('Sem conexão com a planilha; mostrando a última lista salva.', true);
+    else $('#status').textContent = 'Erro ao carregar: ' + e.message;
+  } finally { rede(-1); }
+}
+const carregarDup = carregar;
+function salvarCache() { localStorage.setItem('cacheInscricoes', JSON.stringify({ quando: Date.now(), lista: todas })); }
+function redesenhar() {
+  inscricoes = $('#chkTodas').checked ? todas : todas.filter(i => !i.temComprovante && !i.remover);
+  if (selecionada && !inscricoes.some(i => i.id === selecionada)) selecionada = null;
+  desenharLista();
+  desenharDup();
+}
+function rede(n) {
+  pendentesRede = Math.max(0, pendentesRede + n);
+  $('#sinc').hidden = !pendentesRede;
 }
 
 const normalizar = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -137,9 +156,17 @@ function desenharLista() {
     nome.className = 'nome';
     nome.textContent = i.nome || '(sem nome)';
     nome.append(...tags(i));
+    const cp = document.createElement('button');
+    cp.className = 'copiar'; cp.textContent = '⧉'; cp.title = 'Copiar nome'; cp.setAttribute('aria-label', 'Copiar nome');
+    cp.onclick = async e => {
+      e.stopPropagation(); navigator.vibrate?.(8);
+      try { await navigator.clipboard.writeText(i.nome || ''); aviso('Nome copiado: ' + i.nome); }
+      catch (_) { aviso('Não consegui copiar.', true); }
+    };
+    li.appendChild(cp);
     li.append(nome, infoDe(i));
     if (i.id === selecionada) li.appendChild(acoesDe(i));
-    li.onclick = e => { if (e.target.closest('.acoes') || ocupado) return; navigator.vibrate?.(6); selecionada = selecionada === i.id ? null : i.id; desenharLista(); atualizarBotao(); };
+    li.onclick = e => { if (e.target.closest('.acoes, .copiar') || ocupado) return; navigator.vibrate?.(6); selecionada = selecionada === i.id ? null : i.id; desenharLista(); atualizarBotao(); };
     ul.appendChild(li);
   }
   const total = inscricoes.length;
@@ -184,28 +211,55 @@ function acoesDe(i) {
   const d = document.createElement('div');
   d.className = 'acoes';
   if (i.dinheiro) d.appendChild(botao('Desfazer dinheiro', 'mini', () => acao(i, { acao: 'dinheiro', desfazer: true }, 'Dinheiro desmarcado')));
-  else d.appendChild(botao('💵 Vai pagar em dinheiro', 'mini verde', () => {
+  else d.appendChild(botao('💵 Dinheiro', 'mini verde', () => {
     if (i.temComprovante && !confirm(`${i.nome} já tem comprovante. Trocar por DINHEIRO?`)) return;
-    return acao(i, { acao: 'dinheiro', substituir: i.temComprovante }, 'Marcado como DINHEIRO');
+    acao(i, { acao: 'dinheiro', substituir: i.temComprovante }, 'Marcado como DINHEIRO');
   }));
   d.appendChild(botaoRemover(i));
   return d;
 }
 function botaoRemover(i) {
-  return i.remover
-    ? botao('Desfazer remover', 'mini', () => acao(i, { acao: 'remover', valor: false }, 'Remoção desmarcada'))
-    : botao('🗑 Marcar para remover', 'mini vermelha', () => {
-        if (confirm(`Marcar ${i.nome} para remover? (só marca na planilha, não apaga)`)) return acao(i, { acao: 'remover', valor: true }, 'Marcado para remover');
-      });
+  const remover = () => {
+    if (!confirm(`Remover a inscrição de ${i.nome}?\n\nEla será APAGADA no Tally e a linha sai da planilha (não dá para desfazer). Se o Tally não aceitar, fica só marcada como REMOVER.`)) return;
+    return removerNoTally(i);
+  };
+  if (!i.remover) return botao('🗑 Remover', 'mini vermelha', remover);
+  const f = document.createDocumentFragment();
+  f.append(botao('🗑 Tentar apagar de novo', 'mini vermelha', remover),
+           botao('Desfazer', 'mini', () => acao(i, { acao: 'remover', valor: false }, 'Remoção desmarcada')));
+  return f;
 }
 
-async function acao(i, extra, msg) {
+// Remover espera a resposta (precisa saber se o Tally apagou), com carregando no botão.
+async function removerNoTally(i) {
+  acoesEmAndamento++; rede(+1);
   try {
-    await post({ id: i.id, ...extra });
-    aviso(`✔ ${msg}: ${primeiroNome(i.nome)}`);
-    if (extra.acao === 'dinheiro' && !extra.desfazer) selecionada = null;
-    await Promise.all([carregar(), carregarDup()]);
+    const d = await post({ id: i.id, acao: 'remover', valor: true });
+    if (d.apagado) {
+      todas = todas.filter(x => x.id !== i.id);
+      aviso(`✔ ${primeiroNome(i.nome)} apagada no Tally e na planilha.`);
+    } else {
+      i.remover = true;
+      aviso(`Não apagou no Tally (${d.motivo}). Ficou marcada como REMOVER.`, true);
+    }
+    salvarCache(); redesenhar();
   } catch (e) { aviso('Não deu certo: ' + e.message, true); }
+  finally { acoesEmAndamento--; rede(-1); }
+}
+
+// Muda a tela na hora e grava por trás; se der erro, volta como estava.
+function acao(i, extra, msg) {
+  const antes = { ...i };
+  if (extra.acao === 'dinheiro') { i.dinheiro = !extra.desfazer; i.temComprovante = !extra.desfazer; }
+  if (extra.acao === 'remover') i.remover = extra.valor !== false;
+  if (extra.acao === 'dinheiro' && !extra.desfazer) selecionada = null;
+  redesenhar();
+  aviso(`✔ ${msg}: ${primeiroNome(i.nome)}`);
+  acoesEmAndamento++; rede(+1);
+  post({ id: i.id, ...extra })
+    .then(() => salvarCache())
+    .catch(e => { Object.assign(i, antes); redesenhar(); aviso(`Não gravou (${primeiroNome(i.nome)}): ${e.message}`, true); })
+    .finally(() => { acoesEmAndamento--; rede(-1); });
 }
 async function post(corpo) {
   const r = await fetch(cfg.url, {
@@ -238,30 +292,27 @@ document.querySelectorAll('.card[data-ir]').forEach(c => c.onclick = () => {
   const ir = c.dataset.ir;
   if (ir === 'duplicados') return abrirAba('duplicados');
   const todas = ir === 'todas';
-  if ($('#chkTodas').checked !== todas) { $('#chkTodas').checked = todas; carregar(); }
+  if ($('#chkTodas').checked !== todas) { $('#chkTodas').checked = todas; redesenhar(); }
   abrirAba('comprovantes');
 });
 // Veio do "Compartilhar" → Comprovantes; aberto pelo ícone → Início.
 abrirAba(location.search.includes('compartilhado') ? 'comprovantes' : 'home');
 
 // ---------- início (números) ----------
-const META = 200;
 function desenharHome(qtdGrupos) {
   const ativas = todas.filter(i => !i.remover);
   const din = ativas.filter(i => i.dinheiro).length;
   const com = ativas.filter(i => i.temComprovante && !i.dinheiro).length;
   const sem = ativas.length - com - din;
   const pct = n => ativas.length ? Math.round(n * 100 / ativas.length) + '%' : '';
-  const rem = todas.length - ativas.length;
   $('#nTotal').textContent = ativas.length;
-  $('#dTotal').textContent = `${Math.round(ativas.length * 100 / META)}% da meta de ${META}` + (rem ? ` · ${rem} p/ remover` : '');
-  $('#bMeta').style.width = Math.min(100, ativas.length * 100 / META) + '%';
   $('#nCom').textContent = com; $('#dCom').textContent = pct(com);
   $('#nSem').textContent = sem; $('#dSem').textContent = pct(sem);
   $('#nDin').textContent = din; $('#dDin').textContent = pct(din);
   $('#nDup').textContent = qtdGrupos;
   $('#dDup').textContent = qtdGrupos ? 'grupo(s) para revisar' : 'nada para revisar';
-  $('#statusHome').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · inscrições marcadas para remover não entram nos números';
+  const q = JSON.parse(localStorage.getItem('cacheInscricoes') || 'null')?.quando;
+  $('#statusHome').textContent = (q ? 'Atualizado às ' + new Date(q).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '') + ' · marcadas para remover não entram nos números';
   barras('#porCidade', ativas, 'cidade');
   barras('#porBairro', ativas, 'comunidade');
 }
@@ -292,7 +343,6 @@ function barras(sel, lista, campo) {
 }
 
 // ---------- duplicados ----------
-let todas = [];
 const ignorados = () => JSON.parse(localStorage.getItem('dupIgnorados') || '[]');
 $('#btnAtualizarDup').onclick = () => girar($('#btnAtualizarDup'), carregarDup);
 async function girar(b, fn) {
@@ -302,17 +352,6 @@ async function girar(b, fn) {
 }
 $('#chkIgnorados').onchange = desenharDup;
 
-async function carregarDup() {
-  if (!cfg.url) return;
-  $('#statusDup').textContent = 'Carregando…';
-  try {
-    const r = await fetch(`${cfg.url}?acao=todas&chave=${encodeURIComponent(cfg.chave)}`);
-    const d = await r.json();
-    if (!d.ok) throw new Error(d.erro);
-    todas = d.inscricoes;
-    desenharDup();
-  } catch (e) { $('#statusDup').textContent = 'Erro ao carregar: ' + e.message; }
-}
 
 const nomeChave = n => normalizar(n).replace(/[^a-z ]/g, ' ').replace(/\b(de|da|do|dos|das|e)\b/g, ' ').replace(/\s+/g, ' ').trim();
 function distancia(a, b) {
@@ -470,8 +509,8 @@ $('#btnEnviar').onclick = async () => {
     const d = await post({ id: insc.id, nomeArquivo: arquivo.name, tipo: arquivo.type, base64, substituir });
     aviso(`✔ Comprovante de ${d.nome} salvo.`);
     arquivo = null; selecionada = null; $('#inpArquivo').value = ''; $('#busca').value = '';
-    atualizarImagem();
-    await carregar();
+    insc.temComprovante = true; insc.dinheiro = false;
+    salvarCache(); atualizarImagem(); redesenhar();
   } catch (e) {
     aviso('Não deu certo: ' + e.message, true);
   } finally {
@@ -500,5 +539,5 @@ function aviso(msg, erro = false) {
 
 // ---------- início ----------
 pegarCompartilhado();
-carregar();
-carregarDup();
+if (todas.length) redesenhar(); // mostra na hora a última lista salva
+carregar();                    // e atualiza por trás

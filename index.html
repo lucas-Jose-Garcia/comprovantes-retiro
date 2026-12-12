@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header>
@@ -17,6 +17,7 @@
     <h1 id="titulo">Início</h1>
     <span class="sub">3º Retiro · o Amor não tira férias</span>
   </div>
+  <span id="sinc" hidden title="Atualizando"><i></i>atualizando</span>
 </header>
 
 <div id="fundoMenu" hidden></div>
@@ -38,8 +39,6 @@
   <div class="cards">
     <button class="card destaque" data-ir="todas">
       <span class="rotulo">Inscrições</span><span class="num" id="nTotal">–</span>
-      <span class="det" id="dTotal"></span>
-      <span class="barra"><i id="bMeta"></i></span>
     </button>
     <button class="card verde" data-ir="todas"><span class="rotulo">Com comprovante</span><span class="num" id="nCom">–</span><span class="det" id="dCom"></span></button>
     <button class="card coral" data-ir="pendentes"><span class="rotulo">Sem comprovante</span><span class="num" id="nSem">–</span><span class="det" id="dSem"></span></button>
@@ -112,6 +111,6 @@
 
 <div id="aviso" hidden></div>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

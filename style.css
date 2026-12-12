@@ -183,3 +183,17 @@ body.menu-aberto #menu { transform: none; }
 .card:not(.destaque):not(.largo) { padding: 12px; }
 .card:not(.destaque):not(.largo) .num { font-size: 28px; }
 .card:not(.destaque):not(.largo) .rotulo { font-size: 10.5px; }
+
+/* indicador de sincronização */
+#sinc { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .85; }
+#sinc[hidden] { display: none; }
+#sinc i { width: 12px; height: 12px; border: 2px solid var(--creme); border-right-color: transparent; border-radius: 50%; animation: giro .7s linear infinite; }
+
+/* copiar nome */
+#lista li { position: relative; padding-right: 50px; }
+.copiar { position: absolute; top: 6px; right: 6px; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: #eef2ff; color: var(--azul-texto); font-size: 17px; }
+
+/* ações na mesma linha */
+.acoes { flex-wrap: nowrap; }
+.acoes .mini { flex: 1 1 0; font-size: 12.5px; padding: 8px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grupo .acoes .mini { flex: 0 1 auto; padding: 7px 12px; }
