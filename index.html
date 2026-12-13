@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <header>
@@ -109,8 +109,15 @@
   <button id="btnEnviar" class="primario grande" disabled>Escolha a imagem e a inscrição</button>
 </footer>
 
+<div id="visor" hidden>
+  <div class="visor-caixa">
+    <div class="visor-topo"><b id="visorTitulo"></b><button id="visorFechar" class="icone" aria-label="Fechar">✕</button></div>
+    <div id="visorConteudo"></div>
+  </div>
+</div>
+
 <div id="aviso" hidden></div>
 
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

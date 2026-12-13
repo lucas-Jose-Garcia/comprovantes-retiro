@@ -211,6 +211,7 @@ async function rodar(b, fn) {
 function acoesDe(i) {
   const d = document.createElement('div');
   d.className = 'acoes';
+  if (i.temComprovante && !i.dinheiro) d.appendChild(botao('👁 Ver comprovante', 'mini azul', () => verComprovante(i)));
   if (i.dinheiro) d.appendChild(botao('Desfazer dinheiro', 'mini', () => acao(i, { acao: 'dinheiro', desfazer: true }, 'Dinheiro desmarcado')));
   else d.appendChild(botao('💵 Dinheiro', 'mini verde', () => {
     if (i.temComprovante && !confirm(`${i.nome} já tem comprovante. Trocar por DINHEIRO?`)) return;
@@ -230,6 +231,28 @@ function botaoRemover(i) {
            botao('Desfazer', 'mini', () => acao(i, { acao: 'remover', valor: false }, 'Remoção desmarcada')));
   return f;
 }
+
+// Visualizar o comprovante já registrado (a API baixa do Drive/Tally e devolve a imagem).
+async function verComprovante(i) {
+  rede(+1);
+  try {
+    const r = await fetch(`${cfg.url}?acao=arquivo&id=${encodeURIComponent(i.id)}&chave=${encodeURIComponent(cfg.chave)}`);
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    const box = $('#visorConteudo'); box.innerHTML = '';
+    for (const a of d.arquivos) {
+      if (a.erro) { const p = document.createElement('p'); p.className = 'dica'; p.textContent = a.erro; box.appendChild(p); }
+      else if (/^image\//.test(a.tipo)) { const img = document.createElement('img'); img.src = `data:${a.tipo};base64,${a.base64}`; box.appendChild(img); }
+      else if (/pdf/.test(a.tipo)) { const f = document.createElement('iframe'); f.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(a.base64), c => c.charCodeAt(0))], { type: 'application/pdf' })); box.appendChild(f); }
+      const l = document.createElement('a'); l.href = a.link; l.target = '_blank'; l.rel = 'noopener'; l.textContent = 'Abrir original ↗'; box.appendChild(l);
+    }
+    $('#visorTitulo').textContent = i.nome || 'Comprovante';
+    $('#visor').hidden = false;
+  } catch (e) { aviso('Não consegui abrir o comprovante: ' + e.message, true); }
+  finally { rede(-1); }
+}
+$('#visorFechar').onclick = () => { $('#visor').hidden = true; $('#visorConteudo').innerHTML = ''; };
+$('#visor').onclick = e => { if (e.target.id === 'visor') $('#visorFechar').click(); };
 
 // Remover espera a resposta (precisa saber se o Tally apagou), com carregando no botão.
 async function removerNoTally(i) {
