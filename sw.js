@@ -1,7 +1,7 @@
 // Recebe o arquivo do "Compartilhar" do Android e entrega para a página.
 // Também guarda os arquivos do app no aparelho, para abrir rápido mesmo com internet ruim.
-const VERSAO = 'app-v10';
-const ARQUIVOS = ['./', 'index.html', 'app.js?v=9', 'style.css?v=9', 'manifest.webmanifest', 'icon-192.png'];
+const VERSAO = 'app-v11';
+const ARQUIVOS = ['./', 'index.html', 'app.js?v=11', 'style.css?v=11', 'manifest.webmanifest', 'icon-192.png'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

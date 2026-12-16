@@ -209,3 +209,17 @@ body.menu-aberto #menu { transform: none; }
 #visorConteudo img { width: 100%; height: auto; border-radius: 8px; }
 #visorConteudo iframe { width: 100%; height: 70vh; border: 0; }
 #visorConteudo a { text-align: center; font-size: 14px; }
+
+/* ---------- inscrições por dia ---------- */
+.resumo-dia { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+.resumo-dia span { background: #fff; border-radius: 10px; padding: 6px 4px; text-align: center; font-size: 11px; color: var(--cinza); line-height: 1.2; }
+.resumo-dia b { display: block; font-size: 18px; color: var(--azul-texto); }
+.por-dia { display: flex; flex-direction: row-reverse; gap: 4px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.dia { flex: 1 0 30px; display: flex; flex-direction: column; align-items: center; font-size: 10px; color: var(--cinza); }
+.dia b { font-size: 11px; color: var(--azul-texto); height: 14px; }
+.dia .col { width: 70%; height: 110px; display: flex; align-items: flex-end; background: rgba(45,95,230,.07); border-radius: 6px 6px 2px 2px; }
+.dia .col i { display: block; width: 100%; min-height: 0; background: var(--azul); border-radius: 6px 6px 2px 2px; }
+.dia.pico .col i { background: var(--coral); }
+.dia.pico b { color: var(--coral); }
+.dia .dd { margin-top: 3px; font-weight: 600; color: #374151; }
+.dia.hoje .dd, .dia.hoje .ds { color: var(--coral); font-weight: 700; }

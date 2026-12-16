@@ -337,8 +337,44 @@ function desenharHome(qtdGrupos) {
   $('#dDup').textContent = qtdGrupos ? 'grupo(s) para revisar' : 'nada para revisar';
   const q = JSON.parse(localStorage.getItem('cacheInscricoes') || 'null')?.quando;
   $('#statusHome').textContent = (q ? 'Atualizado às ' + new Date(q).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '') + ' · marcadas para remover não entram nos números';
+  porDia(ativas);
   barras('#porCidade', ativas, 'cidade');
   barras('#porBairro', ativas, 'comunidade');
+}
+// Inscrições por dia: colunas do 1º dia até hoje (dias sem inscrição aparecem zerados)
+function diaDe(s) {
+  s = String(s || '');
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  const d = m && !/T.*(Z|[+-]\d\d:?\d\d)$/.test(s) ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(s);
+  return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function porDia(lista) {
+  const box = $('#porDia'), resumo = $('#resumoDia');
+  const cont = {};
+  for (const i of lista) { const d = diaDe(i.data); if (d) cont[+d] = (cont[+d] || 0) + 1; }
+  const chaves = Object.keys(cont).map(Number).sort((a, b) => a - b);
+  box.innerHTML = '';
+  if (!chaves.length) { resumo.textContent = 'Sem datas para mostrar.'; return; }
+  const agora = new Date(), hoje = +new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  const dias = [];
+  for (let d = new Date(chaves[0]); +d <= Math.max(hoje, chaves.at(-1)); d.setDate(d.getDate() + 1)) dias.push(+d);
+  const max = Math.max(...dias.map(d => cont[d] || 0));
+  const sem = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  for (const d of [...dias].reverse()) { // row-reverse: hoje fica à direita e visível sem rolar
+    const n = cont[d] || 0, dt = new Date(d);
+    const c = document.createElement('div');
+    c.className = 'dia' + (d === hoje ? ' hoje' : '') + (n === max ? ' pico' : '');
+    c.title = `${dt.toLocaleDateString('pt-BR')}: ${n} inscrição(ões)`;
+    c.innerHTML = `<b>${n || ''}</b><span class="col"><i style="height:${n * 100 / max}%"></i></span>` +
+      `<span class="dd">${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}</span><span class="ds">${d === hoje ? 'hoje' : sem[dt.getDay()]}</span>`;
+    box.appendChild(c);
+  }
+  const total = dias.reduce((s, d) => s + (cont[d] || 0), 0);
+  const pico = dias.find(d => (cont[d] || 0) === max), dp = new Date(pico);
+  const ult7 = dias.slice(-7).reduce((s, d) => s + (cont[d] || 0), 0);
+  resumo.innerHTML = `<span><b>${cont[hoje] || 0}</b> hoje</span><span><b>${ult7}</b> últimos 7 dias</span>` +
+    `<span><b>${(total / dias.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</b> média/dia</span>` +
+    `<span><b>${max}</b> recorde (${String(dp.getDate()).padStart(2, '0')}/${String(dp.getMonth() + 1).padStart(2, '0')})</span>`;
 }
 function barras(sel, lista, campo) {
   const grupos = {};
