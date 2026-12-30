@@ -224,3 +224,54 @@ body.menu-aberto #menu { transform: none; }
 .dia.pico b { color: var(--coral); }
 .dia .dd { margin-top: 3px; font-weight: 600; color: #374151; }
 .dia.hoje .dd, .dia.hoje .ds { color: var(--coral); font-weight: 700; }
+
+/* ---------- financeiro ---------- */
+#abaFinanceiro .cards { grid-template-columns: 1fr 1fr; }
+#abaFinanceiro .card:not(.destaque) .num { font-size: clamp(18px, 5.6vw, 26px); white-space: nowrap; }
+#fInc { color: #92400e; font-weight: 600; }
+#abaFinanceiro .card.destaque .num { font-size: 36px; }
+.fin-novo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.fin-novo button { border: 0; color: #fff; font-weight: 700; padding: 13px; border-radius: 14px; }
+.fin-novo .verde { background: #15803d; } .fin-novo .coral { background: #c8431f; }
+section > .dica:first-of-type { margin-top: 0; }
+.fin-meses { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 10px; }
+.fin-meses div { background: #eef2ff; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.fin-meses span, .fin-meses small { font-size: 12px; color: #4b5563; }
+.fin-meses b { font-size: 17px; color: var(--azul-texto); white-space: nowrap; }
+.fin-meses .total { background: var(--azul); } .fin-meses .total * { color: #fff; }
+.fin-rolar { overflow-x: auto; }
+.fin-tabela { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.fin-tabela th { font-size: 12px; color: var(--cinza); font-weight: 600; }
+.fin-tabela th, .fin-tabela td { padding: 7px 4px; text-align: right; white-space: nowrap; border-bottom: 1px solid #f1f5f9; }
+.fin-tabela th:first-child, .fin-tabela td:first-child { text-align: left; white-space: normal; }
+.fin-tabela .total td { font-weight: 700; color: var(--azul-texto); }
+.fin-tabela .incerto td { color: #92400e; }
+.fin-filtro { display: flex; gap: 6px; }
+.fin-filtro button { font-size: 13px; padding: 6px 12px; border-radius: 99px; }
+.fin-filtro .ativo { background: var(--azul); color: #fff; }
+#finLista { list-style: none; margin: 10px 0 0; padding: 0; }
+#finLista li { border: 1.5px solid #e5e7eb; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+#finLista li.sel { border-color: var(--azul); }
+#finLista li.vazio { border-style: dashed; color: var(--cinza); cursor: default; }
+.fin-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.fin-item > div { min-width: 0; overflow-wrap: anywhere; }
+.fin-item .nome { font-weight: 600; } .fin-item .info { font-size: 13px; color: var(--cinza); margin-top: 2px; }
+.fin-item b { white-space: nowrap; } .fin-item .entra { color: #15803d; } .fin-item .sai { color: #b91c1c; }
+
+.janela { position: fixed; inset: 0; z-index: 15; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.janela[hidden] { display: none; }
+.fin-campos { overflow: auto; padding: 14px; }
+.fin-campos input[type=date] { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 16px; padding: 9px 10px; border: 1.5px solid #d1d5db; border-radius: 10px; background: #fff; }
+.fin-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fin-dupla > * { min-width: 0; }
+.fin-campos fieldset { border: 0; margin: 0 0 12px; padding: 0; }
+.fin-campos legend, .fin-rotulo { font-size: 13px; color: var(--cinza); padding: 0; margin-bottom: 6px; display: block; }
+.origem { display: flex; align-items: center; gap: 10px; border: 1.5px solid #e5e7eb; border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; cursor: pointer; }
+.origem b { display: block; font-size: 15px; color: #1f2937; }
+.origem:has(:checked) { border-color: var(--azul); background: #eef2ff; }
+.origem input { flex: none; margin: 0; width: 18px; height: 18px; accent-color: var(--azul); }
+.fin-foto .botao { text-align: center; margin: 0; color: var(--azul); }
+.fin-foto .dica { margin: 0 0 8px; }
+#finPreview { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 10px; border-radius: 8px; }
+#finPreview[hidden] { display: none; }
+.fin-rodape { padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #eee; }

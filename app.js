@@ -131,6 +131,7 @@ function redesenhar() {
   if (selecionada && !inscricoes.some(i => i.id === selecionada)) selecionada = null;
   desenharLista();
   desenharDup();
+  desenharFin();
 }
 function rede(n) {
   pendentesRede = Math.max(0, pendentesRede + n);
@@ -273,10 +274,11 @@ async function desenharPdf(destino, base64) {
 }
 
 // Visualizar o comprovante já registrado (a API baixa do Drive/Tally e devolve a imagem).
-async function verComprovante(i) {
+const verComprovante = i => abrirVisor('arquivo', i.id, i.nome);
+async function abrirVisor(acao, id, titulo) {
   rede(+1);
   try {
-    const r = await fetch(`${cfg.url}?acao=arquivo&id=${encodeURIComponent(i.id)}&chave=${encodeURIComponent(cfg.chave)}`);
+    const r = await fetch(`${cfg.url}?acao=${acao}&id=${encodeURIComponent(id)}&chave=${encodeURIComponent(cfg.chave)}`);
     const d = await r.json();
     if (!d.ok) throw new Error(d.erro);
     const box = $('#visorConteudo'); box.innerHTML = '';
@@ -287,7 +289,7 @@ async function verComprovante(i) {
       else if (ehPdf(a)) { const p = document.createElement('div'); p.className = 'pdf-paginas'; box.appendChild(p); pdfs.push([p, a.base64]); }
       const l = document.createElement('a'); l.href = a.link; l.target = '_blank'; l.rel = 'noopener'; l.textContent = 'Abrir original ↗'; box.appendChild(l);
     }
-    $('#visorTitulo').textContent = i.nome || 'Comprovante';
+    $('#visorTitulo').textContent = titulo || 'Comprovante';
     $('#visor').hidden = false;
     for (const [p, base64] of pdfs) await desenharPdf(p, base64); // depois de abrir: precisa da largura da janela
   } catch (e) { aviso('Não consegui abrir o comprovante: ' + e.message, true); }
@@ -339,13 +341,14 @@ async function post(corpo) {
 }
 
 // ---------- abas ----------
-const TITULOS = { home: 'Início', comprovantes: 'Comprovantes', duplicados: 'Duplicidade', config: 'Configurações' };
+const TITULOS = { home: 'Início', comprovantes: 'Comprovantes', financeiro: 'Financeiro', duplicados: 'Duplicidade', config: 'Configurações' };
 function abrirAba(nome) {
   document.querySelectorAll('#abas button').forEach(x => x.classList.toggle('ativa', x.dataset.aba === nome));
-  for (const [id, aba] of [['#abaHome', 'home'], ['#abaComprovantes', 'comprovantes'], ['#abaDuplicados', 'duplicados'], ['#abaConfig', 'config']]) $(id).hidden = nome !== aba;
+  for (const [id, aba] of [['#abaHome', 'home'], ['#abaComprovantes', 'comprovantes'], ['#abaFinanceiro', 'financeiro'], ['#abaDuplicados', 'duplicados'], ['#abaConfig', 'config']]) $(id).hidden = nome !== aba;
   $('footer').hidden = nome !== 'comprovantes';
   $('#titulo').textContent = TITULOS[nome];
   if (nome === 'config') mostrarConfig(false);
+  if (nome === 'financeiro') carregarFin();
   menu(false);
   scrollTo(0, 0);
 }
@@ -639,7 +642,255 @@ function aviso(msg, erro = false) {
   timerAviso = setTimeout(() => { a.hidden = true; }, erro ? 6000 : 3500);
 }
 
+// ---------- financeiro ----------
+// Valor de cada lote e último dia dele (horário de Brasília). Mudou o preço ou o prazo? É só aqui.
+const LOTES = [
+  { nome: '1º lote', ate: '2027-01-01', valor: 20 },
+  { nome: '2º lote', ate: '2027-01-17', valor: 25 },
+  { nome: '3º lote', ate: '2027-01-21', valor: 30 }, // depois do prazo continua valendo o último lote
+];
+const MESES_FIXOS = ['2026-12', '2027-01'];
+const CATEGORIAS = {
+  Receita: ['Doação', 'Oferta', 'Rifa', 'Venda', 'Inscrição em dinheiro', 'Outros'],
+  Despesa: ['Alimentação', 'Decoração', 'Material', 'Som e iluminação', 'Lembrancinhas', 'Transporte', 'Outros'],
+};
+let lancamentos = JSON.parse(localStorage.getItem('cacheFinanceiro') || '[]');
+let finFiltro = '', finAberto = null, finSalvando = 0;
+let finEdicao = null; // { id, tipo, novo, temArquivo } do formulário aberto
+let finImagem = null;
+
+const dinheiro = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const somar = (l, f) => l.reduce((s, x) => s + f(x), 0);
+
+// O Tally grava "aaaa-mm-dd hh:mm:ss" em UTC; converte para o dia de Brasília (UTC-3, sem horário de verão).
+function diaBrasilia(s) {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/.exec(String(s || ''));
+  if (!m) return (/^\d{4}-\d{2}-\d{2}/.exec(String(s || '')) || [''])[0];
+  return new Date(Date.parse(`${m[1]}T${m[2]}Z`) - 3 * 3600e3).toISOString().slice(0, 10);
+}
+const loteDe = dia => LOTES.find(l => dia <= l.ate) || LOTES.at(-1);
+function nomeMes(m) {
+  const n = new Date(m + '-15T12:00').toLocaleDateString('pt-BR', { month: 'long' });
+  return n[0].toUpperCase() + n.slice(1);
+}
+
+function calcularFin() {
+  const insc = [], semData = [];
+  for (const i of todas) {
+    if (i.remover) continue;
+    const dia = diaBrasilia(i.data);
+    if (!dia) { semData.push(i); continue; }
+    const lote = loteDe(dia);
+    insc.push({ mes: dia.slice(0, 7), lote, valor: lote.valor, certo: i.temComprovante && !i.dinheiro, dinheiro: i.dinheiro });
+  }
+  const certas = insc.filter(i => i.certo), incertas = insc.filter(i => !i.certo);
+  const receitas = lancamentos.filter(l => l.tipo === 'Receita'), despesas = lancamentos.filter(l => l.tipo === 'Despesa');
+  const v = l => somar(l, x => x.valor);
+  const receita = v(certas) + v(receitas);
+  const meses = [...new Set([...MESES_FIXOS, ...insc.map(i => i.mes), ...receitas.map(r => r.data.slice(0, 7))])].sort();
+  return { certas, incertas, receitas, despesas, semData, meses, receita, despesa: v(despesas), saldo: receita - v(despesas), incerto: v(incertas), v };
+}
+
+function tabela(cab, linhas) {
+  const t = el('table', 'fin-tabela');
+  const topo = el('tr'); cab.forEach(c => topo.append(el('th', '', c))); t.append(topo);
+  for (const { cels, cls } of linhas) { const tr = el('tr', cls); cels.forEach(c => tr.append(el('td', '', c))); t.append(tr); }
+  return t;
+}
+
+function desenharFin() {
+  const c = calcularFin(), v = c.v;
+  $('#fSaldo').textContent = dinheiro(c.saldo);
+  $('#fRec').textContent = dinheiro(c.receita);
+  $('#fDesp').textContent = dinheiro(c.despesa);
+  $('#fInc').textContent = c.incerto ? `+ ${dinheiro(c.incerto)} sem certeza` : '';
+
+  const doMes = (l, m) => l.filter(x => (x.mes || x.data.slice(0, 7)) === m);
+  const conta = c.meses.filter(m => MESES_FIXOS.includes(m) || doMes(c.certas, m).length)
+    .map(m => [nomeMes(m), doMes(c.certas, m)]);
+  $('#finConta').replaceChildren(...[...conta, ['Total', c.certas]].map(([nome, l]) => {
+    const d = el('div', nome === 'Total' ? 'total' : '');
+    d.append(el('span', '', nome), el('b', '', dinheiro(v(l))), el('small', '', `${l.length} ${l.length === 1 ? 'inscrição' : 'inscrições'}`));
+    return d;
+  }));
+
+  const linhaMes = (nome, l, cls) => ({ cls, cels: [nome, ...c.meses.map(m => dinheiro(v(doMes(l, m)))), dinheiro(v(l))] });
+  $('#finMeses').replaceChildren(tabela(['', ...c.meses.map(nomeMes), 'Total'], [
+    linhaMes('Conta da Paróquia', c.certas),
+    linhaMes('Receitas cadastradas', c.receitas),
+    linhaMes('Total', [...c.certas, ...c.receitas], 'total'),
+    linhaMes('Sem certeza (fora do total)', c.incertas, 'incerto'),
+  ]));
+
+  const linhaIncerta = (nome, l) => ({ cls: 'incerto', cels: [nome, String(l.length), '', dinheiro(v(l))] });
+  $('#finLotes').replaceChildren(tabela(['', 'Qtd.', 'Valor', 'Soma'], [
+    ...LOTES.map(lt => { const l = c.certas.filter(i => i.lote === lt); return { cels: [lt.nome, String(l.length), dinheiro(lt.valor), dinheiro(v(l))] }; }),
+    { cls: 'total', cels: ['Com comprovante', String(c.certas.length), '', dinheiro(v(c.certas))] },
+    linhaIncerta('Sem certeza', c.incertas),
+    linhaIncerta('· sem comprovante', c.incertas.filter(i => !i.dinheiro)),
+    linhaIncerta('· dinheiro', c.incertas.filter(i => i.dinheiro)),
+  ]));
+  $('#finAviso').hidden = !c.semData.length;
+  $('#finAviso').textContent = `${c.semData.length} inscrição(ões) sem data na planilha ficaram fora da conta.`;
+
+  $('#finOrigens').replaceChildren(tabela(['', 'Qtd.', 'Soma'], [
+    ...[['Conta', 'Conta'], ['Retiro', 'Retiro'], ['Devolução', 'Devolução (a igreja devolve)']].map(([o, nome]) => {
+      const l = c.despesas.filter(d => d.origem === o); return { cels: [nome, String(l.length), dinheiro(v(l))] };
+    }),
+    { cls: 'total', cels: ['Total', String(c.despesas.length), dinheiro(c.despesa)] },
+  ]));
+  desenharLancamentos();
+}
+
+function desenharLancamentos() {
+  const ul = $('#finLista'); ul.replaceChildren();
+  const lista = lancamentos.filter(l => !finFiltro || l.tipo === finFiltro).sort((a, b) => b.data.localeCompare(a.data));
+  if (!lista.length) ul.append(el('li', 'vazio', 'Nada cadastrado ainda.'));
+  for (const l of lista) {
+    const li = el('li', l.id === finAberto ? 'sel' : ''), topo = el('div', 'fin-item');
+    const txt = el('div');
+    txt.append(el('div', 'nome', l.descricao),
+      el('div', 'info', [formatarData(l.data), l.categoria, l.origem, l.temArquivo && '📎 comprovante'].filter(Boolean).join(' · ')));
+    topo.append(txt, el('b', l.tipo === 'Despesa' ? 'sai' : 'entra', (l.tipo === 'Despesa' ? '− ' : '+ ') + dinheiro(l.valor)));
+    li.append(topo);
+    if (l.id === finAberto) {
+      const ac = el('div', 'acoes');
+      if (l.temArquivo) ac.append(botao('👁 Ver', 'mini azul', () => abrirVisor('arquivoFin', l.id, l.descricao)));
+      ac.append(botao('✏ Editar', 'mini', () => abrirForm(l.tipo, l)), botao('🗑 Excluir', 'mini vermelha', () => excluirFin(l)));
+      li.append(ac);
+    }
+    li.onclick = e => { if (e.target.closest('.acoes') || ocupado) return; finAberto = finAberto === l.id ? null : l.id; desenharLancamentos(); };
+    ul.append(li);
+  }
+}
+document.querySelectorAll('#finFiltro button').forEach(b => b.onclick = () => {
+  finFiltro = b.dataset.f;
+  document.querySelectorAll('#finFiltro button').forEach(x => x.classList.toggle('ativo', x === b));
+  desenharLancamentos();
+});
+$('#btnAtualizarFin').onclick = () => girar($('#btnAtualizarFin'), () => Promise.all([carregar(), carregarFin()]));
+
+let finVersao = 0; // muda a cada gravação: descarta uma leitura que começou antes dela
+async function carregarFin() {
+  if (!cfg.url) return;
+  const versao = finVersao;
+  rede(+1);
+  try {
+    const r = await fetch(`${cfg.url}?acao=financeiro&chave=${encodeURIComponent(cfg.chave)}`);
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    if (finSalvando || versao !== finVersao) return;
+    lancamentos = d.lancamentos; salvarFinCache(); desenharFin();
+    $('#statusFin').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    $('#statusFin').textContent = 'Não consegui atualizar os cadastros (' + e.message + '). Os valores podem estar desatualizados.';
+  } finally { rede(-1); }
+}
+function salvarFinCache() { localStorage.setItem('cacheFinanceiro', JSON.stringify(lancamentos)); }
+
+// ---- formulário ----
+$('#finNovaReceita').onclick = () => abrirForm('Receita');
+$('#finNovaDespesa').onclick = () => abrirForm('Despesa');
+$('#finFechar').onclick = () => fecharForm();
+
+function abrirForm(tipo, l) {
+  finEdicao = { id: l?.id || crypto.randomUUID(), tipo, novo: !l, temArquivo: !!l?.temArquivo };
+  $('#finFormTitulo').textContent = (l ? 'Editar ' : 'Nova ') + tipo.toLowerCase();
+  $('#finDesc').value = l?.descricao || '';
+  $('#finCat').value = l?.categoria || '';
+  $('#finValor').value = l ? l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '';
+  $('#finData').value = l?.data || diaBrasilia(new Date().toISOString());
+  document.querySelectorAll('[name=finOrigem]').forEach(r => { r.checked = r.value === l?.origem; });
+  $('#finSoDespesa').hidden = tipo !== 'Despesa';
+  const usadas = lancamentos.filter(x => x.tipo === tipo).map(x => x.categoria);
+  $('#finCats').replaceChildren(...[...new Set([...usadas, ...CATEGORIAS[tipo]])].map(c => { const o = el('option'); o.value = c; return o; }));
+  usarImagemFin(null);
+  $('#finForm').hidden = false;
+  $('#finForm .fin-campos').scrollTop = 0;
+}
+function fecharForm() { if (finSalvando) return; $('#finForm').hidden = true; usarImagemFin(null); finEdicao = null; }
+
+for (const id of ['#finCamera', '#finGaleria']) $(id).onchange = e => { if (e.target.files[0]) usarImagemFin(e.target.files[0]); e.target.value = ''; };
+$('#finTirarFoto').onclick = () => usarImagemFin(null);
+function usarImagemFin(f) {
+  finImagem = f;
+  const img = $('#finPreview');
+  if (img.src) URL.revokeObjectURL(img.src);
+  if (f) img.src = URL.createObjectURL(f); else img.removeAttribute('src');
+  img.hidden = $('#finTirarFoto').hidden = !f;
+  $('#finJaTem').hidden = !!f || !finEdicao?.temArquivo;
+}
+
+// "1.234,56", "1234,56", "1234.56" e "R$ 50" → número (NaN se não der para entender)
+function lerValor(s) {
+  s = String(s).replace(/R\$|\s/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return /^\d+(\.\d{1,2})?$/.test(s) ? Number(s) : NaN;
+}
+
+// Foto de celular tem vários MB: reduz para no máximo 1800 px, que ainda deixa a nota legível.
+async function reduzir(f) {
+  try {
+    const bmp = await createImageBitmap(f);
+    const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    const cx = cv.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .85));
+    if (b && b.size < f.size) return new File([b], 'comprovante.jpg', { type: 'image/jpeg' });
+  } catch (_) { /* formato que o navegador não abre: envia o original */ }
+  return f;
+}
+
+$('#finForm form').onsubmit = e => { e.preventDefault(); rodar($('#finSalvar'), salvarForm); };
+async function salvarForm() {
+  const ed = finEdicao;
+  const corpo = {
+    acao: 'finSalvar', id: ed.id, tipo: ed.tipo, data: $('#finData').value,
+    descricao: $('#finDesc').value.trim(), categoria: $('#finCat').value.trim(), valor: lerValor($('#finValor').value),
+  };
+  if (!corpo.descricao) return aviso('Informe a descrição.', true);
+  if (!corpo.categoria) return aviso('Informe a categoria.', true);
+  if (!(corpo.valor > 0)) return aviso('Confira o valor (ex.: 150,00).', true);
+  if (!corpo.data) return aviso('Informe a data.', true);
+  if (ed.tipo === 'Despesa') {
+    corpo.origem = document.querySelector('[name=finOrigem]:checked')?.value;
+    if (!corpo.origem) return aviso('Escolha a origem do dinheiro.', true);
+  }
+  finSalvando++; rede(+1);
+  let salvou = false;
+  try {
+    if (ed.tipo === 'Despesa' && finImagem) {
+      const f = await reduzir(finImagem);
+      Object.assign(corpo, { base64: await paraBase64(f), tipoArquivo: f.type, nomeArquivo: f.name });
+    }
+    const { lancamento } = await post(corpo);
+    lancamentos = [...lancamentos.filter(l => l.id !== lancamento.id), lancamento];
+    finVersao++; salvou = true;
+    salvarFinCache(); desenharFin();
+    aviso(`✔ ${ed.tipo} salva: ${lancamento.descricao}`);
+  } catch (e) { aviso('Não salvou: ' + e.message, true); }
+  finally { finSalvando--; rede(-1); }
+  if (salvou) fecharForm();
+}
+
+async function excluirFin(l) {
+  if (!confirm(`Excluir "${l.descricao}" (${dinheiro(l.valor)})?${l.temArquivo ? '\n\nA foto do comprovante vai para a lixeira do Drive.' : ''}`)) return;
+  finSalvando++; rede(+1);
+  try {
+    await post({ acao: 'finExcluir', id: l.id });
+    lancamentos = lancamentos.filter(x => x.id !== l.id);
+    finVersao++; salvarFinCache(); desenharFin();
+    aviso('✔ Excluído: ' + l.descricao);
+  } catch (e) { aviso('Não excluiu: ' + e.message, true); }
+  finally { finSalvando--; rede(-1); }
+}
+
 // ---------- início ----------
 pegarCompartilhado();
-if (todas.length) redesenhar(); // mostra na hora a última lista salva
+if (todas.length || lancamentos.length) redesenhar(); // mostra na hora a última lista salva
 carregar();                    // e atualiza por trás

@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <header>
@@ -29,6 +29,7 @@
   <nav id="abas">
     <button data-aba="home"><span class="ic">⌂</span>Início</button>
     <button data-aba="comprovantes"><span class="ic">🧾</span>Comprovantes</button>
+    <button data-aba="financeiro"><span class="ic">💰</span>Financeiro</button>
     <button data-aba="duplicados"><span class="ic">⧉</span>Duplicidade <span id="qtdDup" class="bolha" hidden></span></button>
     <button data-aba="config"><span class="ic">⚙</span>Configurações</button>
   </nav>
@@ -96,6 +97,34 @@
   </section>
 </main>
 
+<main id="abaFinanceiro" hidden>
+  <p id="statusFin" class="dica">Carregando…</p>
+  <div class="cards">
+    <div class="card destaque"><span class="rotulo">Saldo</span><span class="num" id="fSaldo">–</span><span class="det">receitas − despesas · não inclui “Sem certeza”</span></div>
+    <div class="card verde"><span class="rotulo">Receitas</span><span class="num" id="fRec">–</span><span class="det" id="fInc"></span></div>
+    <div class="card coral"><span class="rotulo">Despesas</span><span class="num" id="fDesp">–</span></div>
+  </div>
+  <div class="fin-novo">
+    <button id="finNovaReceita" class="verde">＋ Receita</button>
+    <button id="finNovaDespesa" class="coral">＋ Despesa</button>
+  </div>
+  <section>
+    <h2>Conta da Paróquia</h2>
+    <p class="dica">Só inscrições com comprovante, pelo mês da inscrição.</p>
+    <div id="finConta" class="fin-meses"></div>
+  </section>
+  <section><h2>Receita por mês</h2><div id="finMeses" class="fin-rolar"></div></section>
+  <section><h2>Receita das inscrições</h2><div id="finLotes" class="fin-rolar"></div><p id="finAviso" class="dica" hidden></p></section>
+  <section><h2>Despesas por origem</h2><div id="finOrigens"></div></section>
+  <section>
+    <h2>Cadastros <button id="btnAtualizarFin" class="icone pequeno" aria-label="Atualizar">↻</button></h2>
+    <div class="fin-filtro" id="finFiltro">
+      <button data-f="" class="ativo">Todos</button><button data-f="Receita">Receitas</button><button data-f="Despesa">Despesas</button>
+    </div>
+    <ul id="finLista"></ul>
+  </section>
+</main>
+
 <main id="abaDuplicados" hidden>
   <section>
     <h2>Possíveis duplicados <button id="btnAtualizarDup" class="icone pequeno" aria-label="Atualizar">↻</button></h2>
@@ -110,6 +139,40 @@
   <button id="btnEnviar" class="primario grande" disabled>Escolha a imagem e a inscrição</button>
 </footer>
 
+<div id="finForm" class="janela" hidden>
+  <form class="visor-caixa" novalidate>
+    <div class="visor-topo"><b id="finFormTitulo"></b><button type="button" id="finFechar" class="icone" aria-label="Fechar">✕</button></div>
+    <div class="fin-campos">
+      <label>Descrição<input id="finDesc" type="text" maxlength="200" autocomplete="off"></label>
+      <label>Categoria<input id="finCat" type="text" maxlength="60" autocomplete="off" list="finCats" placeholder="Escolha ou escreva uma nova"></label>
+      <datalist id="finCats"></datalist>
+      <div class="fin-dupla">
+        <label>Valor (R$)<input id="finValor" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+        <label>Data<input id="finData" type="date"></label>
+      </div>
+      <div id="finSoDespesa">
+        <fieldset>
+          <legend>Origem do dinheiro</legend>
+          <label class="origem"><input type="radio" name="finOrigem" value="Conta"><span><b>Conta</b>Pago na conta da paróquia da Loja</span></label>
+          <label class="origem"><input type="radio" name="finOrigem" value="Retiro"><span><b>Retiro</b>Dinheiro do retiro, recebido fora da conta da paróquia</span></label>
+          <label class="origem"><input type="radio" name="finOrigem" value="Devolução"><span><b>Devolução</b>Dinheiro pessoal, a igreja vai devolver depois</span></label>
+        </fieldset>
+        <div class="fin-foto">
+          <span class="fin-rotulo">Comprovante (opcional)</span>
+          <p id="finJaTem" class="dica" hidden>Já tem comprovante. Uma imagem nova substitui a atual.</p>
+          <img id="finPreview" alt="Comprovante escolhido" hidden>
+          <div class="fin-dupla">
+            <label class="botao arquivo">📷 Tirar foto<input id="finCamera" type="file" accept="image/*" capture="environment"></label>
+            <label class="botao arquivo">🖼 Galeria<input id="finGaleria" type="file" accept="image/*"></label>
+          </div>
+          <button type="button" id="finTirarFoto" class="mini fantasma" hidden>Descartar imagem escolhida</button>
+        </div>
+      </div>
+    </div>
+    <div class="fin-rodape"><button id="finSalvar" class="primario grande">Salvar</button></div>
+  </form>
+</div>
+
 <div id="visor" hidden>
   <div class="visor-caixa">
     <div class="visor-topo"><b id="visorTitulo"></b><button id="visorFechar" class="icone" aria-label="Fechar">✕</button></div>
@@ -119,6 +182,6 @@
 
 <div id="aviso" hidden></div>
 
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
