@@ -188,7 +188,7 @@ function tags(i) {
 function infoDe(i) {
   const d = document.createElement('div');
   d.className = 'info';
-  d.textContent = [i.idade && i.idade + ' anos', i.cidade, i.comunidade, formatarTel(i.telefone), formatarData(i.data)].filter(Boolean).join(' · ');
+  d.textContent = [i.idade && i.idade + ' anos', i.cidade, i.comunidade, formatarTel(i.telefone), formatarData(diaBrasilia(i.data))].filter(Boolean).join(' · ');
   return d;
 }
 // Botão com feedback: vibra, trava enquanto a operação roda e mostra carregando.
@@ -388,10 +388,8 @@ function desenharHome(qtdGrupos) {
 }
 // Inscrições por dia: colunas do 1º dia até hoje (dias sem inscrição aparecem zerados)
 function diaDe(s) {
-  s = String(s || '');
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  const d = m && !/T.*(Z|[+-]\d\d:?\d\d)$/.test(s) ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(s);
-  return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(diaBrasilia(s)); // o Tally grava em UTC
+  return m ? new Date(+m[1], m[2] - 1, +m[3]) : null;
 }
 function porDia(lista) {
   const box = $('#porDia'), resumo = $('#resumoDia');
@@ -559,7 +557,7 @@ function desenharDup() {
       const letra = document.createElement('span'); letra.className = 'letra'; letra.textContent = LETRAS[g.itens.indexOf(i)];
       nome.append(letra, i.nome || '(sem nome)', ...tags(i));
       if (!i.temComprovante) { const t = document.createElement('span'); t.className = 'tag cinza'; t.textContent = 'sem comprovante'; nome.appendChild(t); }
-      const inf = infoDe(i); const hora = (/(\d{2}:\d{2})/.exec(i.data) || [])[1]; if (hora) inf.textContent += ' ' + hora;
+      const inf = infoDe(i); const hora = brasilia(i.data).slice(11, 16); if (hora) inf.textContent += ' ' + hora;
       const ac = document.createElement('div'); ac.className = 'acoes'; ac.appendChild(botaoRemover(i));
       linha.append(nome, inf, ac);
       div.appendChild(linha);
@@ -663,12 +661,14 @@ const dinheiro = v => v.toLocaleString('pt-BR', { style: 'currency', currency: '
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const somar = (l, f) => l.reduce((s, x) => s + f(x), 0);
 
-// O Tally grava "aaaa-mm-dd hh:mm:ss" em UTC; converte para o dia de Brasília (UTC-3, sem horário de verão).
-function diaBrasilia(s) {
+// O Tally grava "aaaa-mm-dd hh:mm:ss" em UTC; converte para Brasília (UTC-3, sem horário de verão).
+// Devolve "aaaa-mm-ddThh:mm…", ou só o dia quando não há hora.
+function brasilia(s) {
   const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/.exec(String(s || ''));
   if (!m) return (/^\d{4}-\d{2}-\d{2}/.exec(String(s || '')) || [''])[0];
-  return new Date(Date.parse(`${m[1]}T${m[2]}Z`) - 3 * 3600e3).toISOString().slice(0, 10);
+  return new Date(Date.parse(`${m[1]}T${m[2]}Z`) - 3 * 3600e3).toISOString();
 }
+const diaBrasilia = s => brasilia(s).slice(0, 10);
 const loteDe = dia => LOTES.find(l => dia <= l.ate) || LOTES.at(-1);
 function nomeMes(m) {
   const n = new Date(m + '-15T12:00').toLocaleDateString('pt-BR', { month: 'long' });
@@ -811,7 +811,73 @@ function abrirForm(tipo, l) {
 }
 function fecharForm() { if (finSalvando) return; $('#finForm').hidden = true; usarImagemFin(null); finEdicao = null; }
 
-for (const id of ['#finCamera', '#finGaleria']) $(id).onchange = e => { if (e.target.files[0]) usarImagemFin(e.target.files[0]); e.target.value = ''; };
+for (const id of ['#finCamera', '#finGaleria']) $(id).onchange = e => {
+  if (e.target.files[0]) { usarImagemFin(e.target.files[0]); fecharCamera(); }
+  e.target.value = '';
+};
+
+// ---- câmera dentro do app ----
+// O <input capture> só sugere a câmera traseira e muitos aparelhos abrem a frontal; aqui o app escolhe.
+let camFluxo = null, camPedido = 0;
+$('#finAbrirCamera').onclick = abrirCamera;
+$('#camFechar').onclick = fecharCamera;
+$('#camDisparo').onclick = fotografar;
+$('#camLuz').onclick = async () => {
+  const ligar = !$('#camLuz').classList.contains('ligada');
+  try {
+    await camFluxo.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: ligar }] });
+    $('#camLuz').classList.toggle('ligada', ligar);
+  } catch (_) { aviso('Não consegui mudar a lanterna.', true); }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && camFluxo) fecharCamera(); });
+
+async function abrirCamera() {
+  const pedido = ++camPedido, video = $('#camVideo');
+  $('#camera').hidden = false;
+  $('#camErro').hidden = $('#camDisparo').disabled = $('#camLuz').hidden = true;
+  $('#camLuz').classList.remove('ligada');
+  const pedir = facingMode => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode, width: { ideal: 2560 }, height: { ideal: 1440 } } });
+  try {
+    let fluxo;
+    try { fluxo = await pedir({ exact: 'environment' }); }
+    catch (e) {
+      if (e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError') throw e;
+      fluxo = await pedir('environment'); // aparelho sem câmera traseira: usa a que tiver
+    }
+    if (pedido !== camPedido) return fluxo.getTracks().forEach(t => t.stop()); // fechou enquanto abria
+    camFluxo = fluxo;
+    video.srcObject = fluxo;
+    await video.play();
+    if (pedido !== camPedido) return;
+    $('#camDisparo').disabled = false;
+    $('#camLuz').hidden = !fluxo.getVideoTracks()[0].getCapabilities?.().torch;
+  } catch (e) {
+    if (pedido !== camPedido) return;
+    pararCamera();
+    $('#camMotivo').textContent = e.name === 'NotAllowedError'
+      ? 'O app está sem permissão para usar a câmera. Libere nas permissões do site ou do app, ou use a câmera do celular.'
+      : 'Não consegui abrir a câmera aqui. Use a câmera do celular.';
+    $('#camErro').hidden = false;
+  }
+}
+function pararCamera() {
+  camFluxo?.getTracks().forEach(t => t.stop());
+  camFluxo = null; $('#camVideo').srcObject = null;
+}
+function fecharCamera() { camPedido++; pararCamera(); $('#camera').hidden = true; }
+async function fotografar() {
+  const video = $('#camVideo'), pedido = camPedido;
+  if (!video.videoWidth) return;
+  $('#camDisparo').disabled = true; navigator.vibrate?.(15);
+  const cv = document.createElement('canvas');
+  cv.width = video.videoWidth; cv.height = video.videoHeight;
+  cv.getContext('2d').drawImage(video, 0, 0);
+  const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .92));
+  if (pedido !== camPedido) return;
+  if (!b) { $('#camDisparo').disabled = false; return aviso('A foto não saiu. Tente de novo.', true); }
+  usarImagemFin(new File([b], 'comprovante.jpg', { type: 'image/jpeg' }));
+  fecharCamera();
+}
 $('#finTirarFoto').onclick = () => usarImagemFin(null);
 function usarImagemFin(f) {
   finImagem = f;

@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header>
@@ -162,7 +162,7 @@
           <p id="finJaTem" class="dica" hidden>Já tem comprovante. Uma imagem nova substitui a atual.</p>
           <img id="finPreview" alt="Comprovante escolhido" hidden>
           <div class="fin-dupla">
-            <label class="botao arquivo">📷 Tirar foto<input id="finCamera" type="file" accept="image/*" capture="environment"></label>
+            <button type="button" id="finAbrirCamera" class="botao">📷 Tirar foto</button>
             <label class="botao arquivo">🖼 Galeria<input id="finGaleria" type="file" accept="image/*"></label>
           </div>
           <button type="button" id="finTirarFoto" class="mini fantasma" hidden>Descartar imagem escolhida</button>
@@ -171,6 +171,19 @@
     </div>
     <div class="fin-rodape"><button id="finSalvar" class="primario grande">Salvar</button></div>
   </form>
+</div>
+
+<div id="camera" role="dialog" aria-label="Tirar foto do comprovante" hidden>
+  <video id="camVideo" playsinline muted></video>
+  <div id="camErro" hidden>
+    <p id="camMotivo"></p>
+    <label class="botao arquivo">Abrir câmera do celular<input id="finCamera" type="file" accept="image/*" capture="environment"></label>
+  </div>
+  <div class="cam-barra">
+    <button type="button" id="camFechar" class="cam-lado" aria-label="Fechar câmera">✕</button>
+    <button type="button" id="camDisparo" aria-label="Fotografar" disabled></button>
+    <span class="cam-vaga"><button type="button" id="camLuz" class="cam-lado" aria-label="Lanterna" hidden>🔦</button></span>
+  </div>
 </div>
 
 <div id="visor" hidden>
@@ -182,6 +195,6 @@
 
 <div id="aviso" hidden></div>
 
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
