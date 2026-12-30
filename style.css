@@ -207,7 +207,8 @@ body.menu-aberto #menu { transform: none; }
 .visor-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #eee; color: #222; }
 #visorConteudo { overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 #visorConteudo img { width: 100%; height: auto; border-radius: 8px; }
-#visorConteudo iframe { width: 100%; height: 70vh; border: 0; }
+.pdf-paginas { flex: none; text-align: center; font-size: 14px; color: #666; }
+.pdf-paginas canvas { display: block; width: 100%; height: auto; margin-bottom: 8px; border: 1px solid #eee; border-radius: 8px; }
 #visorConteudo a { text-align: center; font-size: 14px; }
 
 /* ---------- inscrições por dia ---------- */

@@ -232,6 +232,46 @@ function botaoRemover(i) {
   return f;
 }
 
+// O Chrome do Android não mostra PDF dentro da página, então o PDF.js desenha cada página como imagem.
+// A biblioteca (pasta pdfjs/) só é baixada quando aparece o primeiro PDF.
+const ehPdf = a => /pdf/i.test(a.tipo) || a.base64.startsWith('JVBERi'); // "%PDF-": às vezes o tipo vem genérico
+let pdfjs;
+async function carregarPdfjs() {
+  if (!pdfjs) {
+    pdfjs = await import('./pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs/pdf.worker.min.mjs', document.baseURI).href;
+  }
+  return pdfjs;
+}
+async function desenharPdf(destino, base64) {
+  destino.textContent = 'Abrindo o PDF…';
+  let tarefa;
+  try {
+    const lib = await carregarPdfjs();
+    tarefa = lib.getDocument({
+      data: Uint8Array.from(atob(base64), c => c.charCodeAt(0)),
+      standardFontDataUrl: new URL('pdfjs/standard_fonts/', document.baseURI).href,
+      wasmUrl: new URL('pdfjs/wasm/', document.baseURI).href,
+    });
+    const doc = await tarefa.promise;
+    for (let n = 1; n <= Math.min(doc.numPages, 10); n++) {
+      if (!destino.isConnected) return; // fechou a janela no meio
+      const pag = await doc.getPage(n);
+      const larguraPx = (destino.clientWidth || 340) * Math.max(2, window.devicePixelRatio || 1);
+      const viewport = pag.getViewport({ scale: larguraPx / pag.getViewport({ scale: 1 }).width });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width); canvas.height = Math.floor(viewport.height);
+      await pag.render({ canvas, viewport }).promise;
+      if (n === 1) destino.textContent = '';
+      destino.appendChild(canvas);
+    }
+    if (doc.numPages > 10) destino.append(`Mostrando 10 de ${doc.numPages} páginas. Veja o resto no original.`);
+  } catch (e) {
+    console.error(e);
+    destino.textContent = e.name === 'PasswordException' ? 'Esse PDF tem senha. Abra o original abaixo.' : 'Não consegui mostrar o PDF aqui. Abra o original abaixo.';
+  } finally { if (tarefa) tarefa.destroy(); }
+}
+
 // Visualizar o comprovante já registrado (a API baixa do Drive/Tally e devolve a imagem).
 async function verComprovante(i) {
   rede(+1);
@@ -240,14 +280,16 @@ async function verComprovante(i) {
     const d = await r.json();
     if (!d.ok) throw new Error(d.erro);
     const box = $('#visorConteudo'); box.innerHTML = '';
+    const pdfs = [];
     for (const a of d.arquivos) {
       if (a.erro) { const p = document.createElement('p'); p.className = 'dica'; p.textContent = a.erro; box.appendChild(p); }
       else if (/^image\//.test(a.tipo)) { const img = document.createElement('img'); img.src = `data:${a.tipo};base64,${a.base64}`; box.appendChild(img); }
-      else if (/pdf/.test(a.tipo)) { const f = document.createElement('iframe'); f.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(a.base64), c => c.charCodeAt(0))], { type: 'application/pdf' })); box.appendChild(f); }
+      else if (ehPdf(a)) { const p = document.createElement('div'); p.className = 'pdf-paginas'; box.appendChild(p); pdfs.push([p, a.base64]); }
       const l = document.createElement('a'); l.href = a.link; l.target = '_blank'; l.rel = 'noopener'; l.textContent = 'Abrir original ↗'; box.appendChild(l);
     }
     $('#visorTitulo').textContent = i.nome || 'Comprovante';
     $('#visor').hidden = false;
+    for (const [p, base64] of pdfs) await desenharPdf(p, base64); // depois de abrir: precisa da largura da janela
   } catch (e) { aviso('Não consegui abrir o comprovante: ' + e.message, true); }
   finally { rede(-1); }
 }
