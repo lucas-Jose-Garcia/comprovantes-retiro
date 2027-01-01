@@ -1,11 +1,16 @@
 // Recebe o arquivo do "Compartilhar" do Android e entrega para a página.
 // Também guarda os arquivos do app no aparelho, para abrir rápido mesmo com internet ruim.
-const VERSAO = 'app-v14';
-const ARQUIVOS = ['./', 'index.html', 'app.js?v=14', 'style.css?v=14', 'manifest.webmanifest', 'icon-192.png'];
+// Mudou qualquer arquivo? Suba o número aqui e nos "?v=" do index.html.
+const V = 15;
+const VERSAO = 'app-v' + V;
+const ARQUIVOS = ['index.html', 'manifest.webmanifest', 'icon-192.png',
+  ...['style.css', 'qr.js', 'app.js', 'pagamento.js', 'portaria.js', 'acessos.js', 'inicio.js'].map(a => `${a}?v=${V}`)];
 
 self.addEventListener('install', e => {
-  self.skipWaiting();
-  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).catch(() => {}));
+  // Tudo ou nada: se um arquivo falhar, continua valendo a versão anterior inteira (a Portaria precisa abrir sem internet).
+  e.waitUntil(caches.open(VERSAO)
+    .then(c => c.addAll(ARQUIVOS.map(a => new Request(a, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('app-') && k !== VERSAO) await caches.delete(k);
@@ -16,7 +21,7 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 // Demais arquivos do próprio site: usa o salvo e atualiza por trás.
 async function pagina(req) {
   const cache = await caches.open(VERSAO);
-  const rede = fetch(req).then(r => { if (r.ok) cache.put('index.html', r.clone()); return r; });
+  const rede = fetch(req); // não guarda aqui: a página salva precisa combinar com os outros arquivos salvos
   const salvo = await cache.match('index.html');
   if (!salvo) return rede;
   return Promise.race([rede.catch(() => salvo), new Promise(ok => setTimeout(() => ok(salvo), 1500))]);
