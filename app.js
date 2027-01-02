@@ -250,7 +250,7 @@ function desenharMais() {
   l.push(linhaMenu('gira', 'Atualizar os dados', quando ? hora(quando) : '', atualizar));
   l.push(linhaTema());
   l.push(linhaMenu('cel', 'Trocar o acesso deste aparelho', '', () => abrirEntrar()));
-  if (acesso.master) l.push(linhaMenu('zera', 'Zerar a Portaria', '', zerarPortaria, true));
+  if (acesso.master) l.push(segurar(linhaMenu('zera', 'Zerar a Portaria', 'Segure 3 s', null, true), 3000, 'Segure por 3 segundos para zerar a Portaria.', abrirZerar));
   $('#maisLista').replaceChildren(...l);
   $('#maisAcesso').textContent = acesso.master ? 'Este aparelho usa o acesso Master.' : 'Este aparelho abre: ' + acesso.abas.map(a => ABAS[a].nome).join(', ') + '.';
 }

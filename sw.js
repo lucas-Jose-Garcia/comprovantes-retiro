@@ -1,7 +1,7 @@
 // Recebe o arquivo do "Compartilhar" do Android e entrega para a página.
 // Também guarda os arquivos do app no aparelho, para abrir rápido mesmo com internet ruim.
 // Mudou qualquer arquivo? Suba o número aqui e nos "?v=" do index.html.
-const V = 15;
+const V = 16;
 const VERSAO = 'app-v' + V;
 const ARQUIVOS = ['index.html', 'manifest.webmanifest', 'icon-192.png',
   ...['style.css', 'qr.js', 'app.js', 'pagamento.js', 'portaria.js', 'acessos.js', 'inicio.js'].map(a => `${a}?v=${V}`)];
